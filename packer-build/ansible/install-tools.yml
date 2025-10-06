@@ -1,0 +1,146 @@
+---
+- name: Install CLI tools for Packer builds on RHEL9
+  hosts: default
+  become: yes
+
+  tasks:
+    - name: Install Python and pip (required for Ansible modules)
+      dnf:
+        name:
+          - python3
+          - python3-pip
+        state: present
+
+    - name: Install Ansible on target host
+      pip:
+        name: ansible
+        executable: pip3
+
+    - name: Install unzip package
+      dnf:
+        name: unzip
+        state: present
+
+    - name: Install dependencies for CLI tools
+      dnf:
+        name:
+          - curl
+          - wget
+          - tar
+          - gzip
+          - git
+        state: present
+
+    - name: Create temporary directory for downloads
+      file:
+        path: /tmp/cli-downloads
+        state: directory
+        mode: '0755'
+
+    - name: Download AWS CLI v2
+      get_url:
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64-{{ aws_cli_version }}.zip"
+        dest: /tmp/cli-downloads/awscliv2.zip
+        mode: '0644'
+
+    - name: Extract AWS CLI
+      unarchive:
+        src: /tmp/cli-downloads/awscliv2.zip
+        dest: /tmp/cli-downloads
+        remote_src: yes
+
+    - name: Install AWS CLI
+      command: /tmp/cli-downloads/aws/install
+      args:
+        creates: /usr/local/bin/aws
+
+    - name: Download HCP CLI
+      get_url:
+        url: "https://releases.hashicorp.com/hcp/{{ hcp_cli_version }}/hcp_{{ hcp_cli_version }}_linux_amd64.zip"
+        dest: /tmp/cli-downloads/hcp.zip
+        mode: '0644'
+
+    - name: Extract HCP CLI
+      unarchive:
+        src: /tmp/cli-downloads/hcp.zip
+        dest: /usr/local/bin
+        remote_src: yes
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Download Packer
+      get_url:
+        url: "https://releases.hashicorp.com/packer/{{ packer_version }}/packer_{{ packer_version }}_linux_amd64.zip"
+        dest: /tmp/cli-downloads/packer.zip
+        mode: '0644'
+
+    - name: Extract Packer
+      unarchive:
+        src: /tmp/cli-downloads/packer.zip
+        dest: /usr/local/bin
+        remote_src: yes
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Verify AWS CLI installation
+      command: /usr/local/bin/aws --version
+      register: aws_version
+      failed_when: aws_version.rc != 0
+
+    - name: Verify HCP CLI installation
+      command: /usr/local/bin/hcp version
+      register: hcp_version
+      failed_when: hcp_version.rc != 0
+
+    - name: Verify Packer installation
+      command: /usr/local/bin/packer version
+      register: packer_version_output
+      failed_when: packer_version_output.rc != 0
+
+    - name: Verify unzip installation
+      command: unzip -v
+      register: unzip_version
+      failed_when: unzip_version.rc != 0
+
+    - name: Display installed versions
+      debug:
+        msg:
+          - "AWS CLI: {{ aws_version.stdout }}"
+          - "HCP CLI: {{ hcp_version.stdout }}"
+          - "Packer: {{ packer_version_output.stdout }}"
+          - "Unzip: {{ unzip_version.stdout_lines[0] }}"
+
+    - name: Clean up temporary downloads
+      file:
+        path: /tmp/cli-downloads
+        state: absent
+
+    - name: Create symlinks for CLI tools in /usr/bin
+      file:
+        src: "/usr/local/bin/{{ item }}"
+        dest: "/usr/bin/{{ item }}"
+        state: link
+      loop:
+        - aws
+        - hcp
+        - packer
+
+    - name: ensures hcp config dir exists
+      file:
+        path: "/home/ec2-user/.config/hcp"
+        owner: ec2-user
+        group: ec2-user
+        mode: '0755'
+        recurse: yes
+        state: directory
+
+    - name: Template HCP workload identity configuration
+      template:
+        src: hcp-workload-identity.json.j2
+        dest: /home/ec2-user/.config/hcp/cred_file.json
+        owner: ec2-user
+        group: ec2-user
+        mode: '0644'
+        backup: yes

@@ -1,0 +1,43 @@
+---
+- name: Golden base image
+  hosts: default
+  become: yes
+
+  tasks:
+    - name: Install curl (required for downloading GPG key)
+      dnf:
+        name: curl
+        state: present
+
+    - name: Add Mondoo RPM repository
+      yum_repository:
+        name: mondoo
+        description: Mondoo Repository
+        baseurl: "https://releases.mondoo.com/rpm/$basearch"
+        gpgkey: https://releases.mondoo.com/rpm/pubkey.gpg
+        gpgcheck: yes
+        enabled: yes
+        repo_gpgcheck: yes
+
+    - name: Install Mondoo SBOM tools (cnspec and cnquery)
+      dnf:
+        name: mondoo
+        state: present
+
+    - name: Verify Mondoo cnspec installation
+      command: cnspec version
+      register: cnspec_version
+      failed_when: cnspec_version.rc != 0
+      changed_when: false
+
+    - name: Verify Mondoo cnquery installation
+      command: cnquery version
+      register: cnquery_version
+      failed_when: cnquery_version.rc != 0
+      changed_when: false
+
+    - name: Display Mondoo tool versions
+      debug:
+        msg:
+          - "Mondoo cnspec: {{ cnspec_version.stdout }}"
+          - "Mondoo cnquery: {{ cnquery_version.stdout }}"

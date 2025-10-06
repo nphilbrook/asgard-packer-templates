@@ -1,0 +1,77 @@
+---
+- name: Install and configure nginx webapp
+  hosts: default
+  become: yes
+  vars:
+    webapp_dir: "/var/www/html"
+    config_dir: "/etc/webapp"
+
+  tasks:
+    - name: Install nginx
+      dnf:
+        name: nginx
+        state: present
+
+    - name: Create webapp configuration directory
+      file:
+        path: "{{ config_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create environment configuration file
+      template:
+        src: environment.conf.j2
+        dest: "{{ config_dir }}/environment.conf"
+        owner: root
+        group: root
+        mode: '0644'
+      notify: restart nginx
+
+    - name: Create webapp directory
+      file:
+        path: "{{ webapp_dir }}"
+        state: directory
+        owner: nginx
+        group: nginx
+        mode: '0755'
+
+    - name: Deploy HTML template
+      template:
+        src: index.html.j2
+        dest: "{{ webapp_dir }}/index.html"
+        owner: nginx
+        group: nginx
+        mode: '0644'
+      tags:
+        - html
+
+    - name: Deploy update script for user_data
+      template:
+        src: update-environment.sh.j2
+        dest: /usr/local/bin/update-environment.sh
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Configure nginx main config
+      template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: yes
+      notify: restart nginx
+
+    - name: Enable and start nginx
+      systemd:
+        name: nginx
+        enabled: yes
+        state: started
+  handlers:
+    - name: restart nginx
+      systemd:
+        name: nginx
+        state: restarted

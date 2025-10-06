@@ -1,0 +1,40 @@
+#!/bin/bash
+# Script to update webapp environment configuration
+# Usage: update-environment.sh [environment_name]
+
+set -e
+
+CONFIG_FILE="/etc/webapp/environment.conf"
+HTML_FILE="/var/www/html/index.html"
+
+ENVIRONMENT="${1:-dev}"
+
+echo "Updating webapp environment to: $ENVIRONMENT"
+
+# Update configuration file
+sed -i "s/^ENVIRONMENT=.*/ENVIRONMENT=$ENVIRONMENT/" "$CONFIG_FILE"
+
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+
+# Get current metadata
+if command -v curl >/dev/null 2>&1; then
+    AMI_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/ami-id 2>/dev/null || echo "unknown")
+    INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/instance-id 2>/dev/null || echo "unknown")
+    REGION=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" -s http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null || echo "unknown")
+
+    # Update metadata in config
+    sed -i "s/^AMI_ID=.*/AMI_ID=$AMI_ID/" "$CONFIG_FILE"
+    sed -i "s/^INSTANCE_ID=.*/INSTANCE_ID=$INSTANCE_ID/" "$CONFIG_FILE"
+    sed -i "s/^REGION=.*/REGION=$REGION/" "$CONFIG_FILE"
+fi
+
+# Update HTML file with new environment
+sed -i "s/<span id=\"environment-name\">[^<]*<\/span>/<span id=\"environment-name\">$ENVIRONMENT<\/span>/g" "$HTML_FILE"
+sed -i "s/<span id=\"ami-id\">[^<]*<\/span>/<span id=\"ami-id\">$AMI_ID<\/span>/g" "$HTML_FILE"
+sed -i "s/<span id=\"instance-id\">[^<]*<\/span>/<span id=\"instance-id\">$INSTANCE_ID<\/span>/g" "$HTML_FILE"
+sed -i "s/<span id=\"region\">[^<]*<\/span>/<span id=\"region\">$REGION<\/span>/g" "$HTML_FILE"
+
+echo "Environment updated successfully to: $ENVIRONMENT"
+echo "AMI ID: $AMI_ID"
+echo "Instance ID: $INSTANCE_ID"
+echo "Region: $REGION"

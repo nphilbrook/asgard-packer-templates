@@ -1,0 +1,6 @@
+# WebApp Environment Configuration
+# This file can be updated by user_data scripts
+ENVIRONMENT={{ environment }}
+BUILD_DATE={{ ansible_date_time.iso8601 }}
+AMI_ID={{ ansible_ec2_ami_id | default('unknown') }}
+INSTANCE_ID={{ ansible_ec2_instance_id | default('unknown') }}

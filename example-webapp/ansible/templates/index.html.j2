@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hello World - WebApp</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+        }
+        .container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2rem;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        .info {
+            margin: 0.5rem 0;
+            opacity: 0.8;
+        }
+        .timestamp {
+            font-size: 0.8rem;
+            margin-top: 2rem;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hello World, from the {{ app_name }} Application!</h1>
+        <div class="info">Environment: <span id="environment-name">{{ app_environment }}</span></div>
+        <div class="info">AMI ID: <span id="ami-id">{{ ansible_ec2_ami_id | default('unknown') }}</span></div>
+        <div class="info">Instance ID: <span id="instance-id">{{ ansible_ec2_instance_id | default('unknown') }}</span></div>
+        <div class="info">Region: <span id="region"></span></div>
+        <div class="timestamp">
+            Built: {{ ansible_date_time.iso8601 }}<br>
+            Page loaded: <span id="current-time"></span>
+        </div>
+    </div>
+    
+    <script>
+        // Update current time
+        document.getElementById('current-time').textContent = new Date().toISOString();
+    </script>
+</body>
+</html>
